@@ -26,6 +26,12 @@ uv pip install -r ./requirements.txt
 uv run ./inference.py --source 'D:/Document/ai-sings/テオ/【翻唱】将手（テオ） ／ Omoi【Kotone(天神子兔音)cover】_Vocals_vocals_noreverb.flac' --target 'D:/Code/projects/DDSP-SVC/data/megumin/train/audio/ちいさな冒険者 めぐみん Version - 高橋李依_vocals_noreverb_0007.wav' 'D:/Code/projects/DDSP-SVC/data/megumin/train/audio/101匹目の羊 -めぐみん Ver.- - 高橋李依_vocals_noreverb_0006.wav' 'D:/Code/projects/DDSP-SVC/data/megumin/train/audio/おうちに帰りたい -めぐみん ver.- - 高橋李依_vocals_noreverb_0016.wav'
 '''
 
+import sys
+from pathlib import Path
+
+# 把当前脚本所在目录加到 sys.path 最前面
+sys.path.insert(0, str(Path(__file__).parent))
+
 # 基础依赖检查必须早于第三方导入，因此这里有意拆分 import block。
 # ruff: noqa: I001
 

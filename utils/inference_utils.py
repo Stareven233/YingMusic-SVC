@@ -29,7 +29,6 @@ COMMON_REQUIRED_DEPS = {
     'rotary_embedding_torch': 'rotary-embedding-torch',
     'ml_collections': 'ml-collections',
     'loralib': 'loralib',
-    'accelerate': 'accelerate',
 }
 
 
