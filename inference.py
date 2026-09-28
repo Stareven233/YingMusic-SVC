@@ -42,7 +42,6 @@ check_core_deps()
 import argparse
 import time
 import warnings
-from pathlib import Path
 
 import librosa
 import numpy as np
@@ -104,9 +103,9 @@ def preflight_check(args: argparse.Namespace) -> None:
     )
 
 
-def extract_explicit_f0(f0_fn, waves_16k, thred=0.03):
-    '''提取连续显式 F0；无声区使用相邻有声帧线性插值。'''
-    f0 = np.asarray(f0_fn(waves_16k, thred=thred), dtype=np.float64).reshape(-1)
+def interpolate_unvoiced_f0(f0):
+    '''对原始 RMVPE F0 的无声区（f0 <= 0）做相邻有声帧线性插值，返回连续 float32 轨迹。'''
+    f0 = np.asarray(f0, dtype=np.float64).reshape(-1)
     voiced = f0 > 0
     if voiced.any():
         indices = np.arange(f0.size)
@@ -114,6 +113,12 @@ def extract_explicit_f0(f0_fn, waves_16k, thred=0.03):
     else:
         f0 = np.zeros_like(f0)
     return f0.astype(np.float32)
+
+
+def extract_explicit_f0(f0_fn, waves_16k, thred=0.03):
+    '''重新跑一遍 RMVPE 再插值；正式管线已改为复用 prepare 阶段的原始 F0 快照，
+    此函数仅为外部/测试需要“重新提取”语义时保留。'''
+    return interpolate_unvoiced_f0(f0_fn(waves_16k, thred=thred))
 
 
 def resize_f0_to_frames(f0, frame_count):
@@ -226,10 +231,9 @@ def run_inference(args, bundle, device=None):
     temp_wave_tensor = torch.from_numpy(temp_wave).unsqueeze(0).float().to(device)
     new_mel = pcnsf_vocoder.wave_to_mel(temp_wave_tensor)
     f0_scale = args.f0_scale * (2.0 ** (args.pitch_shift / 12.0))
-    explicit_f0 = extract_explicit_f0(
-        context.f0_fn,
-        context.converted_waves_16k[0],
-    )
+    # 复用 prepare 阶段对同一条 16k 音频提取的原始 F0，不再整段重跑 RMVPE
+    # （省一次全长 STFT + E2E 的显存瞬态与计算；等价性见 tests/test_equivalence.py）。
+    explicit_f0 = interpolate_unvoiced_f0(context.source_f0_raw)
     explicit_f0 = resize_f0_to_frames(explicit_f0, new_mel.shape[2]) * f0_scale
     print(f'[stage 2] explicit F0 scale x{f0_scale:.4f} '
           f'(pitch shift {args.pitch_shift:+g} st, f0 scale {args.f0_scale:g})')
@@ -286,7 +290,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--vocoder-chunk',
         type=int,
-        default=2048,
+        default=512,
         dest='vocoder_chunk',
         help='声码器分块推理的 Mel 帧数（hop512@44.1kHz 下每帧约 11.6ms，512 帧约 6s 音频）；<=0 表示整段前向',
     )

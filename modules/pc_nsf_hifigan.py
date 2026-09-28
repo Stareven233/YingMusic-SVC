@@ -316,8 +316,15 @@ def dynamic_range_compression_torch(x, C=1, clip_val=1e-5):
     return torch.log(torch.clamp(x, min=clip_val) * C)
 
 
-def extract_mel_for_pcnsf(y, mel_fn_args):
-    """y: (batch, samples) waveform in [-1, 1] -> (batch, num_mels, frames)."""
+def extract_mel_for_pcnsf(y, mel_fn_args, training=False):
+    """y: (batch, samples) waveform in [-1, 1] -> (batch, num_mels, frames).
+
+    ``training`` 只影响幅度那一行的取法，其余数学完全一致：
+      - ``training=True``：旧式 ``sqrt(view_as_real(spec).pow(2).sum(-1) + 1e-9)``，
+        与训练管线（DiffSinger 历史行为）逐位一致，保留其 +1e-9 的地板抬升；
+      - ``training=False``（默认，推理）：``spec.abs()``，数学等价但不再物化一份与
+        ``view_as_real`` 等大的 (frames, n_fft/2+1, 2) 中间副本。
+    """
     global _MEL_BASIS, _HANN_WINDOWS
     n_fft = mel_fn_args["n_fft"]
     num_mels = mel_fn_args["num_mels"]
@@ -342,7 +349,16 @@ def extract_mel_for_pcnsf(y, mel_fn_args):
         window=_HANN_WINDOWS[y.device], center=mel_fn_args.get("center", False),
         pad_mode="reflect", normalized=False, onesided=True, return_complex=True,
     )
-    spec = torch.sqrt(torch.view_as_real(spec).pow(2).sum(-1) + 1e-9)
+    if training:
+        # 训练路径：沿用旧式表达式（含 +1e-9 的地板抬升），保证与训练管线历史
+        # 行为逐位一致；view_as_real 的中间副本在训练里由反向图持有，本就存在。
+        spec = torch.sqrt(torch.view_as_real(spec).pow(2).sum(-1) + 1e-9)
+    else:
+        # 推理路径：|spec| 等价于旧式，但不再物化一份与 view_as_real 等大的 (frames, n_fft/2+1, 2) 中间副本（4 分钟音频省 ~160 MiB 瞬态）
+        # spec = 0 处不平滑，abs 的导数未定义/会爆炸（PyTorch 中梯度可能是 NaN 或 0，取决于实现）
+        # 两者数值结果几乎一样（仅在对幅度 < ~1e-4 的近静音 bin 上有差），推理时 abs() 更省算力
+        # 偏差上界的量化见 tests/test_equivalence.py
+        spec = spec.abs()
     mel_spec = torch.matmul(_MEL_BASIS[key], spec)
     mel_spec = dynamic_range_compression_torch(mel_spec)
     return mel_spec
@@ -386,14 +402,18 @@ class PCNSFHiFiGAN:
 
 
     @torch.no_grad()
-    def wave_to_mel(self, wave, device=None):
-        """wave: 1-D numpy array or (1, samples) tensor -> (1, num_mels, frames)."""
+    def wave_to_mel(self, wave, device=None, training=False):
+        """wave: 1-D numpy array or (1, samples) tensor -> (1, num_mels, frames).
+
+        ``training`` 透传给 extract_mel_for_pcnsf：True 用旧式幅度表达式
+        （含 +1e-9 地板），False（默认，推理）用 |spec|。
+        """
         if isinstance(wave, np.ndarray):
             wave = torch.from_numpy(wave).float()
         wave = wave.to(device or self.device)
         if wave.dim() == 1:
             wave = wave.unsqueeze(0)
-        return extract_mel_for_pcnsf(wave.float(), self.mel_fn_args)
+        return extract_mel_for_pcnsf(wave.float(), self.mel_fn_args, training=training)
 
     @torch.no_grad()
     def mel_to_wav(self, mel, f0, chunk_frames=None, overlap_frames=None):

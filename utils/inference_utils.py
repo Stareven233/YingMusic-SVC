@@ -40,6 +40,11 @@ class InferenceContext:
     model: Any
     f0_fn: Any
     converted_waves_16k: Any
+    # prepare 阶段对同一条 16k 源音频提取的原始 RMVPE F0（thred=0.03，未插值）。
+    # stage 2 的显式 F0 直接复用此快照，避免整段音频第二次过 RMVPE
+    # （省一次全长的 STFT/E2E 显存瞬态与逐帧计算）；RMVPE 在 eval 下无随机性，
+    # 复用值与重新提取逐位相同，由 tests/test_equivalence.py 守护。
+    source_f0_raw: Any
     mel2: Any
     style2: Any
     cond: Any
@@ -309,6 +314,7 @@ def prepare_inference_context(
 ) -> InferenceContext:
     '''完成声码器之前的全部共享推理步骤，并返回分块合成所需上下文。'''
     import librosa
+    import numpy as np
     import torch
     import torchaudio
 
@@ -364,6 +370,8 @@ def prepare_inference_context(
     )
     ref_features -= ref_features.mean(dim=0, keepdim=True)
     style = campplus_model(ref_features.unsqueeze(0))
+    # f0 条件关闭（当前两个入口均恒开）时无快照可复用
+    source_f0_raw = None
 
     if args.f0_condition:
         ref_f0 = torch.from_numpy(
@@ -372,6 +380,9 @@ def prepare_inference_context(
         source_f0 = torch.from_numpy(
             f0_fn(converted_waves_16k[0], thred=0.03)
         ).to(device)[None]
+        # 快照原始 F0 供 stage 2 复用：必须在 preprocess_voice_conversion 之前落盘，
+        # 使复用值不依赖“该函数不会就地改写入参”这一前提。
+        source_f0_raw = source_f0[0].detach().cpu().numpy().astype(np.float32)
         shifted_source_f0, automatic_shift = preprocess_voice_conversion(
             voiced_f0_ori=ref_f0[ref_f0 > 1],
             voiced_f0_alt=source_f0[source_f0 > 1],
@@ -412,6 +423,7 @@ def prepare_inference_context(
         model=model,
         f0_fn=f0_fn,
         converted_waves_16k=converted_waves_16k,
+        source_f0_raw=source_f0_raw,
         mel2=ref_mel,
         style2=style,
         cond=cond,
