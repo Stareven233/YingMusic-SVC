@@ -69,9 +69,14 @@ uv pip install -r ./requirements.txt
 ./.venv/Scripts/python.exe -c "from modelscope import snapshot_download; snapshot_download('giantailab/YingMusic-SVC', local_dir='./checkpoints')"
 ```
 
-## ⬇️ 预训练权重
+## ⬇️ 预训练资源
+Pupu-Vocoder 除了权重还需要源码，请先拉取其仓库：  
+```bash
+# 假设已经拉取本仓库并位于主目录YingMusic-SVC下面
+git clone --depth 1 https://github.com/sizigi/AliasingFreeNeuralAudioSynthesis.git pretrain/vocoder/Pupu-Vocoder
+```
 
-按下表下载并放置（目录不存在请自行创建）：
+其他资源按下表下载并放置（目录不存在请自行创建），最终应该有下面这些东西：
 
 ```text
 YingMusic-SVC/
@@ -81,9 +86,12 @@ YingMusic-SVC/
     ├── rmvpe/
     │   └── model.pt
     └── vocoder/
-        ├── Pupu-Vocoder/experiments/pupuvocoder/checkpoint/
-        │   └── epoch-0051_step-2553605_loss-62.135194/
-        │       └── model.safetensors
+        ├── Pupu-Vocoder/
+        │   ├── models/vocoders/gan/generator/pupuvocoder.py
+        │   ├── modules/
+        │   └── experiments/pupuvocoder/checkpoint/
+        │       └── epoch-0051_step-2553605_loss-62.135194/
+        │           └── model.safetensors
         └── pc_nsf_hifigan_44.1k_hop512_128bin_2025.02/
             ├── config.json
             └── model.ckpt
@@ -92,13 +100,14 @@ YingMusic-SVC/
 | 组件 | 下载来源 | 放置位置 |
 |---|---|---|
 | **YingMusic-SVC-full**（主模型） | [🤗 GiantAILab/YingMusic-SVC](https://huggingface.co/GiantAILab/YingMusic-SVC/blob/main/YingMusic-SVC-full.pt)，直接用安装一节的 ModelScope 命令拉取 | `checkpoints/YingMusic-SVC-full.pt` |
-| **Pupu-Vocoder**（一级声码器） | [🤗 spellbrush/AliasingFreeNeuralAudioSynthesis · pupuvocoder 目录](https://huggingface.co/spellbrush/AliasingFreeNeuralAudioSynthesis/tree/main/pupuvocoder)，下载其中的 safetensors 权重 | `pretrain/vocoder/Pupu-Vocoder/experiments/pupuvocoder/checkpoint/epoch-0051_step-2553605_loss-62.135194/model.safetensors` |
+| **Pupu-Vocoder 源码**（一级声码器） | [`sizigi/AliasingFreeNeuralAudioSynthesis`](https://github.com/sizigi/AliasingFreeNeuralAudioSynthesis)，用上面的 `git clone` 命令拉取，用到的是里面的 `models/` 与 `modules/` 目录 | `pretrain/vocoder/Pupu-Vocoder/` |
+| **Pupu-Vocoder 权重**（一级声码器） | [🤗 spellbrush/AliasingFreeNeuralAudioSynthesis · pupuvocoder 目录](https://huggingface.co/spellbrush/AliasingFreeNeuralAudioSynthesis/tree/main/pupuvocoder)，下载生成器 `model.safetensors` | `pretrain/vocoder/Pupu-Vocoder/experiments/pupuvocoder/checkpoint/epoch-0051_step-2553605_loss-62.135194/model.safetensors` |
 | **PC-NSF-HiFiGAN**（二级声码器） | [openvpi/vocoders · release 2025.02](https://github.com/openvpi/vocoders/releases/tag/pc-nsf-hifigan-44.1k-hop512-128bin-2025.02)，解压取 `config.json` 与 `model.ckpt` | `pretrain/vocoder/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02/` |
 | **RMVPE**（F0 提取） | [🤗 Pur1zumu/RIFT-SVC-modules · rmvpe 目录](https://huggingface.co/Pur1zumu/RIFT-SVC-modules/tree/main/rmvpe)，下载 `model.pt` | `pretrain/rmvpe/model.pt` |
 
-> 💡 除上表外，运行时若无本地缓存还会从 HuggingFace 拉取 `openai/whisper-small`（语义 tokenizer）与 `funasr/campplus`（音色编码器），请确保网络可达或提前缓存。
+> 💡 除上表外，运行时若无本地缓存还会从 HuggingFace 拉取 `openai/whisper-small`（语义 tokenizer）与 `funasr/campplus`（音色编码器），请确保网络可达或提前缓存
 >
-> 💡 不确定自己缺什么？随便跑一条下面的推理命令，preflight 会把缺失项一次性列全。
+> 💡 不确定自己缺什么？随便跑一条下面的推理命令，preflight 会把缺失项一次性列全
 
 ## 🚀 快速开始
 
