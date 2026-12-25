@@ -131,7 +131,7 @@ python inference.py \
 **输出说明**
 
 - 结果统一为 **FLAC**，写到源音频所在目录（可用 `--output` 指定其它目录）；
-- 文件名形如 `vocals_YingMusic@+2key_10ks_2ref_1.2f0.flac`：`@+2key` 为变调量（恒写入），其余后缀仅在对应参数非默认时追加（ckpt 步数 / 参考段数 / F0 倍率 / 扩散步数）；
+- 文件名形如 `vocals_YingMusic@timbre_+2key_10ks_2ref_1.2f0.flac`：`@timbre` 为首个参考音频的文件名（不含扩展名），`+2key` 为变调量（恒写入），其余后缀仅在对应参数非默认时追加（ckpt 步数 / 参考段数 / F0 倍率 / 扩散步数）；
 - 其他玩法：传入 `--accompany 伴奏.wav`，会在输出目录旁生成 `accompany/` 子目录，存放加回声+混响后的伴唱 remix 版本。（未测试，我都直接用MSST）
 
 ## 🎛️ 参数速查

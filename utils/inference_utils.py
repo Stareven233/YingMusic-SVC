@@ -81,18 +81,24 @@ def gen_output_suffix(
 ) -> str:
     '''由 CLI 参数拼装输出文件名的元数据后缀，形如：
 
-        YingMusic@+2key_10ks_3ref_1.2f0_50step
-            │         │     │    │      │     └─ 扩散步数（非默认时才写入）
-            │         │     │    │      └─ 显式 F0 缩放（非 1.0 时才写入）
-            │         │     │    └─ 参考片段数（多于 1 段时才写入）
-            │         │     └─ ckpt 训练步数（文件名可解析出 step 时写入）
-            │         └─ 变调（semitones）
+        YingMusic@timbre_+2key_10ks_3ref_1.2f0_50step
+            │         │     │     │    │      │     └─ 扩散步数（非默认时才写入）
+            │         │     │     │    │      └─ 显式 F0 缩放（非 1.0 时才写入）
+            │         │     │     │    └─ 参考片段数（多于 1 段时才写入）
+            │         │     │     └─ ckpt 训练步数（文件名可解析出 step 时写入）
+            │         │     └─ 变调（semitones）
+            │         └─ 首个参考音频的文件名（不含扩展名）
             └─ 项目名
 
     与默认值相同的参数不写入，避免文件名冗长。
     '''
     ckpt_name = Path(args.checkpoint).name
-    parts = [f'{PROJECT_NAME}@{args.pitch_shift:+g}key']
+    # 多段参考时仅取首个参考文件名，避免输出文件名随参考段数无限增长
+    target_stem = Path(args.target[0]).stem
+    parts = [
+        f'{PROJECT_NAME}@{target_stem}',
+        f'{args.pitch_shift:+g}key',
+    ]
 
     if match := _CKPT_STEP_PATTERN.search(ckpt_name):
         parts.append(f'{int(match.group(1)) / 1000:g}ks')
